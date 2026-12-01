@@ -3,7 +3,7 @@ import torch
 import numpy as np
 from pathlib import Path
 from torch.utils.data import Dataset
-from src.utils.ntu_skeleton import read_skeleton, skeleton_to_array, select_bodies_by_motion
+from utils.ntu_skeleton import read_skeleton, skeleton_to_array, select_bodies_by_motion
 
 
 class NTU120IndexDataset(Dataset):
