@@ -34,7 +34,7 @@ def spatial_message(x, person_mask, layout):
     w = normalize_vector(shoulder_axis).transpose(0, 1)
 
     # Message 1A : 상대 위치 및 거리
-    delta = normalize_pair_position(p[:, None, :, :] - p[:, :, None, :])
+    delta = normalize_pair_position(p[:, None, :, :] - p[:, :, None, :], length)
     distance = torch.linalg.vector_norm(delta, dim=-1, keepdim=True)
     m1_a = torch.cat([delta, distance], dim=-1)
 

@@ -11,12 +11,13 @@ class VolleyballDataset(Dataset):
 
         self.samples = [
             {
-            "sample_id": f"{p.parent.name}_{p.stem}",
-            "path": p,
-            "video_id": p.parent.name,
-            "frame_id": p.stem,
+                "sample_id": f"{p.parent.name}_{p.stem}",
+                "path": p,
+                "video_id": p.parent.name,
+                "frame_id": p.stem,
             }
-            for p in sorted((root / "joints").glob("*/*.pickle")) if int(p.parent.name) not in test_ids
+            for p in sorted((root / "joints").glob("*/*.pickle"))
+            if int(p.parent.name) not in test_ids
         ]
 
         if not self.samples:
@@ -42,7 +43,9 @@ class VolleyballDataset(Dataset):
         with row["path"].open("rb") as f:
             frames = pickle.load(f)
 
-        x = np.stack([frames[t][..., :2] for t in sorted(frames)], axis=1).astype(np.float32)
+        frame_ids = sorted(frames)
+        x = np.stack([frames[t][..., :2] for t in frame_ids], axis=1).astype(np.float32)
+
         joints = x[:, :, [5, 6, 11, 12], :]
         mask = np.isfinite(joints).all(axis=(2, 3)) & (joints != 0).any(axis=-1).all(axis=-1)
 
@@ -51,5 +54,7 @@ class VolleyballDataset(Dataset):
             "label": self.labels[(row["video_id"], row["frame_id"])],
             "x": x,
             "person_mask": mask,
-            "layout": "coco17"
+            "layout": "coco17",
+            "frame_ids": frame_ids,
+            "slot_ids": np.arange(x.shape[0]),
         }
