@@ -6,26 +6,23 @@ def analyze_m1(sample):
     x = torch.as_tensor(sample["x"], dtype=torch.float32)
     mask = torch.as_tensor(sample["person_mask"], dtype=torch.bool)
 
-    message, pair_mask = spatial_message(x, mask, sample["layout"])
+    features = spatial_message(x, mask, sample["layout"])
 
-    dim = 2 if sample["layout"] == "coco17" else 3
+    pair_mask = features["pair_mask"]
+    valid = features["person_mask"]
+    unique_pairs = pair_mask.triu(diagonal=1)
 
     result = {
         "sample_id": sample["sample_id"],
         "label": sample["label"],
         "status": "ok" if pair_mask.any().item() else "empty",
         "frames": x.shape[1],
-        "persons": x.shape[0],
-        "valid_pairs": int(pair_mask.sum().item()),
-        "frames_ge3": int((pair_mask.any(-1).sum(-1) >= 3).sum().item()),
+        "person_slots": x.shape[0],
+        "valid_person_frames": int(valid.sum()),
+        "directed_pair_frames": int(pair_mask.sum()),
+        "undirected_pair_frames": int(unique_pairs.sum()),
+        "frames_ge2": int((valid.sum(dim=1) >= 2).sum()),
+        "frames_ge3": int((valid.sum(dim=1) >= 3).sum()),
     }
 
-    if pair_mask.any():
-        result["mean_distance"] = message[..., dim][pair_mask].mean().item()
-        result["mean_torso_alignment"] = message[..., dim + 1][pair_mask].mean().item()
-        result["mean_shoulder_alignment"] = message[..., dim + 2][pair_mask].mean().item()
-
-        q = message[..., dim + 3:2 * dim + 3]
-        result["mean_group_radius"] = torch.linalg.vector_norm(q, dim=-1)[pair_mask].mean().item()
-
-    return result, message, pair_mask
+    return result, features
