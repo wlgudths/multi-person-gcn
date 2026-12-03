@@ -20,7 +20,7 @@ class NTU120InteractionDataset(Dataset):
         self.samples = []
 
         for row in rows:
-            if int(["action"]) not in interactions:
+            if int(row["action"]) not in interactions:
                 continue
 
             if self.protocol == "xsub":

@@ -1,9 +1,8 @@
-import csv
 import torch
 import numpy as np
 from pathlib import Path
 from torch.utils.data import Dataset
-from utils.ntu_skeleton import read_skeleton, skeleton_to_array, select_bodies_by_motion
+from src.utils.ntu_skeleton import read_skeleton, skeleton_to_array, select_bodies_by_motion
 
 
 class NTU120IndexDataset(Dataset):
