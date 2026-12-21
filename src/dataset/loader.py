@@ -5,8 +5,11 @@ from pathlib import Path
 from collections import defaultdict
 from torch.utils.data import DataLoader
 from torch.nn.utils.rnn import pad_sequence
+
 from src.dataset.dummy_ntu import DummyNTUDataset
 from src.dataset.ntu120_skeleton import NTU120IndexDataset
+
+from src.dataset.cad import SocialCADDataset, collate_social_cad
 
 XSUB_TRAIN_SUBJECTS = {
     1, 2, 4, 5, 8, 9, 13, 14, 15, 16, 17, 18, 19,
@@ -27,7 +30,10 @@ def build_loaders(config):
         return get_dummy_ntu_loaders(data_cfg, seed)
 
     if name == "ntu120_skeleton":
-        return get_ntu120_loaders(data_cfg) 
+        return get_ntu120_loaders(data_cfg)
+
+    if name == "social_cad":
+        return get_social_cad_loaders(data_cfg)
 
     raise ValueError(f"Unsupported dataset: {name}")
 
@@ -136,6 +142,49 @@ def get_ntu120_loaders(config):
             shuffle=False,
             **loader_kwargs,
         )
+
+        return train_loader, val_loader, test_loader
+
+    return train_loader, val_loader
+
+def get_social_cad_loaders(config):
+
+    splits = {
+        "train": config["train_sequence_ids"],
+        "val": config["val_sequence_ids"]
+    }
+
+    if config.get("test", False):
+        splits["test"] = config["test_sequence_ids"]
+
+    used_sequences = set()
+
+    for name, sequence_ids in splits.items():
+        if not sequence_ids:
+            raise ValueError(f"Empty sequence split: {name}")
+
+        if used_sequences.intersection(sequence_ids):
+            raise ValueError(f"Duplicate sequences across splits: {name}")
+
+        used_sequences.update(sequence_ids)
+
+    datasets = {
+        name: SocialCADDataset({**config, "sequence_ids": sequence_ids})
+        for name, sequence_ids in splits.items()
+    }
+
+    loader_kwargs = {
+        "batch_size": config["batch_size"],
+        "num_workers": config["num_workers"],
+        "pin_memory": config["pin_memory"],
+        "collate_fn": collate_social_cad
+    }
+
+    train_loader = DataLoader(datasets["train"], shuffle=True, **loader_kwargs)
+    val_loader = DataLoader(datasets["val"], shuffle=False, **loader_kwargs)
+
+    if "test" in datasets:
+        test_loader = DataLoader(datasets["test"], shuffle=False, **loader_kwargs)
 
         return train_loader, val_loader, test_loader
 
