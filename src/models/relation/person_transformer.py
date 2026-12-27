@@ -82,32 +82,3 @@ class PersonRelationTransformer(nn.Module):
             "intermediates": intermediates,
             "person_mask": mask
         }
-
-
-if __name__ == "__main__":
-    B, T, M = 1, 2, 3
-
-    bbox = torch.rand(B, T, M, 4)
-    appearance = torch.randn(B, T, M, 768)
-    person_mask = torch.tensor([[[True, True, False], [True, False, False]]])
-
-    for mode in ("bbox", "appearance", "fusion"):
-
-        model = PersonRelationTransformer(input_mode=mode)
-        model.eval()
-
-        with torch.no_grad():
-            output = model(
-                person_mask=person_mask,
-                bbox=bbox,
-                appearance=appearance,
-                visualize=True
-            )
-
-        features = output["person_features"]
-
-        print(f"\nInput Mode: {mode}")
-        print("Feature Shape:", features.shape)
-        print("Attention Shape:", output["attention_maps"][0].shape)
-        print("Padding Check:", torch.all(features[~person_mask] == 0).item())
-        print("Finite Check:", torch.isfinite(features).all().item())

@@ -39,7 +39,7 @@ class AppearanceEncoder(nn.Module):
             weights_only=True
         )
 
-        state_dict = ckpt.get("model", ckpt.get("state_dick", ckpt))
+        state_dict = ckpt.get("model", ckpt.get("state_dict", ckpt))
 
         model_keys = self.backbone.state_dict().keys()
 
@@ -48,7 +48,7 @@ class AppearanceEncoder(nn.Module):
         for key, value in state_dict.items():
             for prefix in ("module.", "encoder."):
                 if key.startswith(prefix):
-                    key = key[len(prefix)]
+                    key = key[len(prefix):]
 
             if key in model_keys:
                 encoder_weight[key] = value
@@ -87,25 +87,3 @@ class AppearanceEncoder(nn.Module):
 
 
         return features.reshape(B, T, M, self.output_dim)
-        
-
-if __name__ == "__main__":
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-    checkpoint_path = "weights/ckpt_default_pretrain_pose_mae_vit_base_patch16_LUPersonPose_399.pth"
-
-    model = AppearanceEncoder(checkpoint_path).to(device)
-    model.eval()
-
-    B, T, M = 1, 2, 3
-
-    crops = torch.randn(B, T, M, 3, 256, 128).to(device)
-    person_mask = torch.tensor([[[True, True, False], [True, False, False]]]).to(device)
-
-    with torch.no_grad():
-        features = model(crops, person_mask)
-
-    print("Input Shape:", crops.shape)
-    print("Output Shape:", features.shape)
-    print("Padding Check:", torch.all(features[~person_mask] == 0).item())
-    print("Finite Check:", torch.isfinite(features).all().item())
