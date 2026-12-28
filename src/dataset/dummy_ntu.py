@@ -2,7 +2,7 @@ import math
 import torch
 from torch.utils.data import Dataset, DataLoader
 
-from src.models.graph import NTUGraph
+from src.models.common.graph import NTUGraph
 
 
 class DummyNTUDataset(Dataset):

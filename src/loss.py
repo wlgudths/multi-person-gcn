@@ -80,7 +80,7 @@ class ClassSpecificContrastiveLoss(nn.Module):
 
         return self.loss(score, label).mean()
 
-    
+
 class ProtoGCNLoss(nn.Module):
     def __init__(self, num_classes=60, csc_weight=0.2):
         super().__init__()
@@ -97,26 +97,16 @@ class ProtoGCNLoss(nn.Module):
         return {"loss": loss, "loss_ce": loss_ce, "loss_csc": loss_csc}
 
 
-if __name__ == "__main__":
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print("Device:", device);
+class RelationLoss(nn.Module):
+    def __init__(self):
+        super().__init__()
 
-    criterion = ProtoGCNLoss(num_classes=60).to(device)
-    logits = torch.randn(4, 60, device=device, requires_grad=True)
-    reconstructed_graph = torch.randn(4, 625, device=device, requires_grad=True)
-    labels = torch.tensor([0, 1, 2, 3], device=device)
+    def forward(self, logits, relation_gt, relation_mask):
+        mask = torch.triu(relation_mask.bool(), diagonal=1)
 
-    losses = criterion(logits, reconstructed_graph, labels)
+        logits = logits[mask]
+        targets = relation_gt[mask].to(logits.dtype)
 
-    print("=== Loss ===")
-    print("Total :", losses["loss"].item())
-    print("CE    :", losses["loss_ce"].item())
-    print("CSC   :", losses["loss_csc"].item())
+        loss = F.binary_cross_entropy_with_logits(logits, targets, reduction="sum")
 
-    losses["loss"].backward()
-
-    print("=== Gradient ===")
-    print("Logits grad :", logits.grad is not None)
-    print("Graph grad  :", reconstructed_graph.grad is not None)
-
-    print("Backward test: PASS")
+        return loss / mask.sum().clamp_min(1)

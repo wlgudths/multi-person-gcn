@@ -1,8 +1,7 @@
 import torch
 import torch.nn as nn
-
-from .graph import NTUGraph
 from .layers import GCNBlock
+from ..common.graph import NTUGraph
 
 
 class PrototypeReconstructionNetwork(nn.Module):
@@ -210,46 +209,3 @@ class ProtoGCNBaseline(nn.Module):
         logits = self.head(feature)
 
         return logits, reconstructed_graph
-
-
-if __name__ == "__main__":
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-    print("Device:", device)
-
-    if torch.cuda.is_available():
-        print("GPU:", torch.cuda.get_device_name(0))
-
-    model = ProtoGCNBaseline(num_classes=60).to(device)
-    model.eval()
-
-    # [N, M, T, V, C]
-    x = torch.randn(
-        2,      # batch
-        2,      # persons
-        100,    # frames
-        25,     # joints
-        3,      # xyz
-        device=device
-    )
-
-    print("Input:", x.shape)
-
-    with torch.no_grad():
-        outputs = model(x, return_features=True)
-
-    print("\n")
-    print("=== Final Outputs ===")
-    print("Logits              :", outputs["logits"].shape)
-    print("Reconstructed graph :", outputs["reconstructed_graph"].shape)
-    print("Person features     :", outputs["person_features"].shape)
-    print("Scene feature       :", outputs["scene_feature"].shape)
-
-    print("\n")
-    print("=== Multi-Level Features ===")
-
-    for i, stage in enumerate(outputs["stages"], start=1):
-        print(f"Stage {i}:", stage.shape)
-
-    print("\n")
-    print("Forward test: PASS")
