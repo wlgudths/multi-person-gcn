@@ -2,7 +2,7 @@ import torch
 import argparse
 from src.utils.seed import set_seed
 from src.utils.config import load_config
-from src.loader import build_loaders, build_model, build_loss, build_optimizer, build_trainer
+from src.loader import build_loaders, build_model, build_loss, build_optimizer, build_scheduler, build_trainer
 
 
 def parse_args():
@@ -25,6 +25,7 @@ def train():
     criterion = build_loss(cfg).to(device)
 
     optimizer = build_optimizer(cfg, model, criterion)
+    scheduler = build_scheduler(cfg, optimizer)
 
     trainer = build_trainer(
         config=cfg,

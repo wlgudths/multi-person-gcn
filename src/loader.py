@@ -4,7 +4,7 @@ from src.models.relation import RelationModel
 from src.loss import ProtoGCNLoss, RelationLoss
 from src.trainer import Trainer, RelationTrainer
 from src.models.protogcn import ProtoGCNBaseline
-
+from torch.optim.lr_scheduler import SequentialLR, ConstantLR, LinearLR, CosineAnnealingLR
 
 MODEL_REGISTRY = {
     "protogcn": ProtoGCNBaseline,
@@ -20,6 +20,12 @@ OPTIMIZER_REGISTRY = {
     "sgd": torch.optim.SGD,
     "adam": torch.optim.Adam,
     "adamw": torch.optim.AdamW
+}
+
+SCHEDULER_REGISTRY = {
+    "warmup_constant": ConstantLR,
+    "warmup_linear": LinearLR,
+    "warmup_cosine": CosineAnnealingLR
 }
 
 TRAINER_REGISTRY = {
@@ -61,6 +67,51 @@ def build_optimizer(config, model, criterion):
 
     return optimizer_class(params, **kwargs)
 
+def build_scheduler(config, optimizer):
+    scheduler_config = config.get("scheduler", {"name": "none"})
+    name = scheduler_config["name"]
+
+    if name == "none":
+        return None
+
+    scheduler_class = get_registered(SCHEDULER_REGISTRY, config, "scheduler")
+
+    epochs = config["trainer"]["epochs"]
+    warmup_epochs = scheduler_config["warmup_epochs"]
+    start_factor = scheduler_config["start_factor"]
+    min_lr = scheduler_config.get("min_lr", 0.0)
+
+    base_lr = optimizer.param_groups[0]["lr"]
+    decay_epochs = epochs - warmup_epochs
+
+    if not (0 < warmup_epochs < epochs):
+        raise ValueError("Invalid warmup_epochs")
+
+    if not (0 <= min_lr <= base_lr):
+        raise ValueError("Invalid min_lr")
+
+    scheduler_args = {
+        "warmup_constant": {
+            "factor": 1.0,
+            "total_iters": decay_epochs
+        },
+
+        "warmup_linear": {
+            "start_factor": 1.0,
+            "end_factor": min_lr / base_lr,
+            "total_iters": decay_epochs
+        },
+
+        "warmup_cosine": {
+            "T_max": decay_epochs,
+            "eta_min": min_lr
+        }
+    }
+
+    warmup = LinearLR(optimizer, start_factor=start_factor, end_factor=1.0, total_iters=warmup_epochs)
+    decay = scheduler_class(optimizer, **scheduler_args[name])
+
+    return SequentialLR(optimizer, schedulers=[warmup, decay], milestones=[warmup_epochs])
 
 def build_trainer(config, model, criterion, optimizer, device, scheduler=None):
     trainer_class = get_registered(TRAINER_REGISTRY, config, "trainer")
